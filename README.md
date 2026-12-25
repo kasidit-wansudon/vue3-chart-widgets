@@ -2,7 +2,9 @@
 
 Charts and key figures for Vue 3 dashboards, drawn as plain SVG. No chart library underneath: Vue is the only dependency.
 
-Every chart has a second form. One click turns it into a real table with all values, and the arrow keys walk through the points while a screen reader speaks them. So the numbers do not depend on a mouse, on good eyes or on telling two colours apart.
+Line, bar, doughnut, pie and heatmap charts have a second form. One click turns them into a real table with all values, and the arrow keys walk through the points while the value is announced to a screen reader. So the numbers do not depend on a mouse, on good eyes or on telling two colours apart.
+
+![The demo page: key figures with a sparkline, a gauge, a line chart with a gap in July, stacked and horizontal bars, a doughnut and a pie](docs/dashboard.png)
 
 | Component | Shows |
 |---|---|
@@ -16,11 +18,13 @@ Every chart has a second form. One click turns it into a real table with all val
 
 ## Quick start
 
-The package is not on npm. This fetches it from GitHub and builds it; you need Vue 3.5 or newer.
+The package is not on npm. This fetches it from GitHub and builds it, for which Node 22.12 or newer is needed; your project needs Vue 3.5 or newer.
 
 ```bash
-npm install github:kasidit-wansudon/vue3-chart-widgets
+npm install --allow-git=root github:kasidit-wansudon/vue3-chart-widgets
 ```
+
+npm 12 refuses packages from git without `--allow-git`; npm 10 ignores the option. npm 12 also reports that it did not run the `prepare` script. That is fine: the package is already built when it arrives.
 
 ```vue
 <script setup lang="ts">
@@ -74,10 +78,10 @@ npm run dev
 - **Smooth lines stay honest.** The curve never goes higher or lower than the two values it connects, so nothing dips below zero between two zeros.
 - **Bars start at zero**, always. A line does not have to; use `y-min` if it should.
 - **Negative values** stack downwards. A pie cannot show them, so it says which ones it left out.
-- **Percentages add up to 100.** Three equal parts are 33.4, 33.3 and 33.3.
+- **Percentages add up to 100**, in the legend and in the table. Three equal parts are 33.4, 33.3 and 33.3.
 - **Too many slices:** the smallest ones become "Other" (`max-slices`, default 8). The table still lists each of them.
-- **Long series:** when there are more points than pixels, the lowest and highest of every pixel column are drawn. A single spike among 20,000 readings stays visible.
-- **New data moves in** from the picture on the screen, also when it arrives during a movement. With "reduce motion" switched on in the system it changes at once.
+- **Long series:** with more than four points per pixel, the lowest and highest of every pixel column are drawn. A single spike among 20,000 readings stays visible.
+- **New data moves in** from the picture on the screen, also when it arrives during a movement. With "reduce motion" switched on in the system, or with thousands of points, it changes at once.
 
 ## Props
 
@@ -89,7 +93,7 @@ npm run dev
 | `datasets` | required | `{ label, data, color? }[]`; `color` is any CSS colour |
 | `title` | | Caption, and name for a screen reader |
 | `height` | `300` | Pixels. The width follows the box around the chart. |
-| `show-grid`, `show-legend` | `true` | The legend appears from two series on; a click hides a series |
+| `show-grid`, `show-legend` | `true` | The legend appears from two series on; a click hides a series, and hiding the last one brings all back |
 | `tooltip-format` | | `(value, { series, label, index }) => string`, for tooltip, table and screen reader |
 | `axis-format` | | `(value) => string` |
 | `smooth`, `stepped`, `fill` | `true`, `false`, `false` | Line only. With `fill` the axis includes zero. |
