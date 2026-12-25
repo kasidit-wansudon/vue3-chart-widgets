@@ -49,7 +49,7 @@ const orders = [310, 342, 295, 330, 371, 402]
   />
 
   <LineChart title="Revenue, April missing" :labels="months" :datasets="[{ label: 'Revenue', data: revenue }]" height="260" />
-  <button @click="revenue = revenue.map(() => Math.round(30000 + Math.random() * 30000))">New numbers</button>
+  <button @click="revenue = revenue.map((v) => v && Math.round(30000 + Math.random() * 30000))">New numbers</button>
 
   <BarChart title="Orders" :labels="months" :datasets="[{ label: 'Orders', data: orders, color: '#10B981' }]" height="220" />
 
