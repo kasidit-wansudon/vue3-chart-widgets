@@ -1,8 +1,23 @@
-// What jsdom cannot see: real text widths, layout, colours, focus. Uses the installed Google Chrome.
+// What jsdom cannot see: real text widths, layout, colours, focus. Runs in Chrome.
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { chromium } from 'playwright-core'
 import { build, preview } from 'vite'
+
+// The browser at CHROME_PATH, else an installed Chrome or Chromium, else the Chromium of Playwright
+const executablePath = process.env.CHROME_PATH || [
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/Applications/Chromium.app/Contents/MacOS/Chromium',
+  '/opt/google/chrome/chrome',
+  '/usr/bin/chromium',
+  ...[process.env.LOCALAPPDATA, process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)']].map((folder) => `${folder}/Google/Chrome/Application/chrome.exe`),
+  chromium.executablePath(),
+].find((path) => existsSync(path))
+if (!executablePath) {
+  console.error('No Chrome or Chromium found. Name one: CHROME_PATH=/path/to/chrome npm run test:browser')
+  process.exit(1)
+}
 
 const demo = new URL('../examples/dashboard-demo/', import.meta.url).pathname
 const outDir = new URL('../node_modules/.demo', import.meta.url).pathname
@@ -10,7 +25,7 @@ const outDir = new URL('../node_modules/.demo', import.meta.url).pathname
 const config = { root: demo, configFile: `${demo}vite.config.ts`, logLevel: 'error', build: { outDir, emptyOutDir: true } }
 await build(config)
 const server = await preview({ ...config, preview: { port: Number(process.env.PORT ?? 4179), strictPort: true } })
-const browser = await chromium.launch({ channel: 'chrome' })
+const browser = await chromium.launch({ executablePath })
 const axe = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
 let failed = 0
 

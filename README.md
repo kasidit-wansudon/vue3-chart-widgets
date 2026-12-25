@@ -154,7 +154,7 @@ app.use(chartWidgets, { locale: 'th-TH', messages: thai })
 
 ```bash
 npm test               # axis, curves, tables, keyboard, movement, server rendering
-npm run test:browser   # text overlap at four widths, tooltips, contrast; needs Google Chrome
+npm run test:browser   # text overlap at four widths, tooltips, contrast; needs Chrome or Chromium (CHROME_PATH=/path/to/chrome names one)
 npm run typecheck
 ```
 
