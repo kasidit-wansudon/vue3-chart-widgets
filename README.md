@@ -148,7 +148,7 @@ app.use(chartWidgets, { locale: 'th-TH', messages: thai })
 - No zoom, no time axis: labels are evenly spaced, whatever dates they contain. No calendar heatmap.
 - Thinning is for lines. Several hundred bars or many thousand heatmap cells become slow and unreadable.
 - On a server the charts are drawn 600 pixels wide and take their real width in the browser.
-- Checked in Chrome only, with the keyboard and with [axe](https://github.com/dequelabs/axe-core), not with a real screen reader.
+- Checked on 25 December 2026 in Chromium 161, Firefox 162 and WebKit 27.2, the engine of Safari (the builds of Playwright 1.66). Not checked in Safari itself or on a phone. With the keyboard and with [axe](https://github.com/dequelabs/axe-core), not with a real screen reader.
 
 ## Tests
 
@@ -157,6 +157,8 @@ npm test               # axis, curves, tables, keyboard, movement, server render
 npm run test:browser   # text overlap at four widths, tooltips, contrast; needs Chrome or Chromium (CHROME_PATH=/path/to/chrome names one)
 npm run typecheck
 ```
+
+The browser test uses Chrome or Chromium. For the other two engines: `npx playwright-core install firefox webkit`, then `ENGINE=firefox npm run test:browser` or `ENGINE=webkit npm run test:browser`.
 
 ## License
 
