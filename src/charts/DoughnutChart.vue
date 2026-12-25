@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { arcPath, percentages, shares, type Slice } from '../math/parts'
+import { arcPath, shares, type Slice } from '../math/parts'
 import { finite } from '../math/scale'
 import { useOptions } from '../options'
 import ChartFigure, { type Table, type Tip } from '../parts/ChartFigure.vue'
@@ -89,13 +89,12 @@ const tip = computed<Tip | null>(() => {
 const names = (indexes: number[]) => indexes.map((i) => props.labels[i] ?? `#${i + 1}`).join(', ')
 
 function table(): Table {
-  const share = percentages(props.data.map((v) => Math.max(0, finite(v) ?? 0)))
   return {
     head: [messages.value.category, messages.value.value, messages.value.share],
     rows: props.data.map((raw, i) => {
       const v = finite(raw)
       const label = props.labels[i] ?? `#${i + 1}`
-      return [label, v === null ? '–' : text(v, label, i), v === null || v < 0 ? '–' : percent(share[i]!)]
+      return [label, v === null ? '–' : text(v, label, i), v === null || v < 0 ? '–' : percent(parts.value.percents[i]!)]
     }),
   }
 }

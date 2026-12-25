@@ -70,6 +70,14 @@ describe('axis', () => {
     expect(linearScale([5, 50], { min: 60, max: 10 }).ticks).toEqual(linearScale([5, 50]).ticks)
   })
 
+  it('does not hang or break on a fixed range without room in it', () => {
+    // Around 1e16 the next number is 2 away, so counting up in steps of 1 would never end.
+    expect(linearScale([5], { min: 1e16, max: 1e16 + 2 }).ticks.length).toBeLessThan(10)
+    const s = linearScale([3, 9], { max: 0, zero: true })
+    expect(s.max).toBe(0)
+    expect(s.min).toBeLessThan(0)
+  })
+
   it('survives more values than a call stack', () => {
     expect(linearScale(Array.from({ length: 300_000 }, (_, i) => i)).max).toBe(300_000)
   })
@@ -142,6 +150,16 @@ describe('parts of a whole', () => {
     expect(slices.map((s) => s.members)).toEqual([[1], [3], [0, 2, 4]])
     expect(total).toBe(158)
     expect(slices.at(-1)!.end).toBe(1)
+  })
+
+  it('gives a slice the percentage its values have on their own', () => {
+    let seed = 3
+    for (let round = 0; round < 200; round++) {
+      const values = Array.from({ length: 12 }, () => (seed = (seed * 16807) % 2147483647) % 100)
+      const { slices, percents } = shares(values, 5)
+      for (const s of slices) expect(s.percent).toBeCloseTo(s.members.reduce((sum, i) => sum + percents[i]!, 0), 8)
+      expect(slices.reduce((sum, s) => sum + s.percent, 0)).toBeCloseTo(100, 8)
+    }
   })
 
   it('names negative values as not drawable and skips zeros', () => {

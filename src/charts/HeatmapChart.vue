@@ -50,12 +50,14 @@ const domain = computed<[number, number]>(() => {
     const reach = Math.max(props.midpoint - (props.min ?? lo), (props.max ?? hi) - props.midpoint) || 1
     return [props.midpoint - reach, props.midpoint + reach]
   }
-  return [props.min ?? lo, props.max ?? hi]
+  // One fixed end may lie beyond all values. The other one then moves there, too.
+  const low = props.min ?? Math.min(lo, props.max ?? lo)
+  return [low, props.max ?? Math.max(hi, low)]
 })
 
 function paint(value: number): { fill: string; fillOpacity: number } {
   const [lo, hi] = domain.value
-  const part = hi > lo ? Math.min(1, Math.max(0, (value - lo) / (hi - lo))) : 1
+  const part = hi > lo ? Math.min(1, Math.max(0, (value - lo) / (hi - lo))) : value < lo ? 0 : 1
   if (props.colorScheme === 'blue-red') {
     const side = part * 2 - 1
     return { fill: named[side < 0 ? 'blue' : 'red']!, fillOpacity: Math.round((0.06 + 0.94 * Math.abs(side)) * 1000) / 1000 }

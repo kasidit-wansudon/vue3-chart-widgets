@@ -1,4 +1,5 @@
 import { computed, inject, toValue, type InjectionKey, type MaybeRefOrGetter, type Plugin } from 'vue'
+import { decimalsOf } from './math/scale'
 
 const english = {
   showTable: 'Show as table',
@@ -56,34 +57,37 @@ export function useOptions() {
   const locale = computed(() => toValue(options.locale) || 'en-US')
   const messages = computed<Messages>(() => ({ ...english, ...toValue(options.messages) }))
 
+  // -0.001 rounds to 0, not to "-0".
+  const number = (value: number, options: Intl.NumberFormatOptions) =>
+    new Intl.NumberFormat(locale.value, { signDisplay: 'negative', ...options }).format(value)
+
   /** For tooltips and tables: exact, but without the noise of 0.1 + 0.2. */
   function exact(value: number): string {
     const tiny = value !== 0 && Math.abs(value) < 1e-4
-    return new Intl.NumberFormat(locale.value, tiny ? { maximumSignificantDigits: 4 } : { maximumFractionDigits: 6 }).format(value)
+    return number(value, tiny ? { maximumSignificantDigits: 4 } : { maximumFractionDigits: 6 })
   }
 
   /** For an axis: all ticks get the same number of decimals, and 20,000 becomes 20K. */
-  function axis(value: number, decimals: number, largest: number): string {
-    const compact = largest >= 10_000
-    return new Intl.NumberFormat(locale.value, compact
-      ? { notation: 'compact', maximumFractionDigits: 2 }
-      : { minimumFractionDigits: Math.min(decimals, 20), maximumFractionDigits: Math.min(decimals, 20) },
-    ).format(value)
+  function axis(value: number, step: number, largest: number): string {
+    // Two decimals show a hundredth. Between 1,000,100 and 1,000,500 every tick would read "1M".
+    if (largest >= 10_000 && step * 100 >= largest) return number(value, { notation: 'compact', maximumFractionDigits: 2 })
+    const digits = Math.min(decimalsOf(step), 20)
+    return number(value, { minimumFractionDigits: digits, maximumFractionDigits: digits })
   }
 
   /** `percent` takes 12.5 for 12.5 %, not 0.125. */
   function figure(value: number, format: NumberFormat, currency?: string): string {
-    if (format === 'percent') return new Intl.NumberFormat(locale.value, { style: 'unit', unit: 'percent', maximumFractionDigits: 2 }).format(value)
+    if (format === 'percent') return number(value, { style: 'unit', unit: 'percent', maximumFractionDigits: 2 })
     if (format === 'currency') {
       try {
         const whole = Number.isInteger(value) ? { minimumFractionDigits: 0 } : {}
-        return new Intl.NumberFormat(locale.value, { style: 'currency', currency, ...whole }).format(value)
+        return number(value, { style: 'currency', currency, ...whole })
       } catch {
         // Intl throws for a missing or misspelled code. A wrong prop must not take the page down.
         console.warn(`[chart-widgets] "${currency}" is not a currency code; showing a plain number.`)
       }
     }
-    return new Intl.NumberFormat(locale.value, { maximumFractionDigits: 2 }).format(value)
+    return number(value, { maximumFractionDigits: 2 })
   }
 
   return { locale, messages, exact, axis, figure }

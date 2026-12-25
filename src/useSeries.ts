@@ -45,7 +45,7 @@ export function useSeries(props: SeriesProps) {
       const nth = seen.get(d.label) ?? 0
       seen.set(d.label, nth + 1)
       return {
-        key: nth ? `${d.label} (${nth + 1})` : d.label,
+        key: `${nth}|${d.label}`,
         label: d.label,
         color: d.color || paletteColor(i),
         values: Array.from({ length: count.value }, (_, k) => finite(d.data[k])),
@@ -55,13 +55,18 @@ export function useSeries(props: SeriesProps) {
 
   // By name, not by position: a hidden series stays hidden when the others are reordered.
   const hidden = ref(new Set<string>())
-  const visible = computed(() => series.value.filter((s) => !hidden.value.has(s.key)))
+  // Never none. That would leave an empty box, and a single series has no legend to bring it back.
+  const visible = computed(() => {
+    const on = series.value.filter((s) => !hidden.value.has(s.key))
+    return on.length ? on : series.value
+  })
 
   function toggle(key: string) {
+    const on = new Set(visible.value.map((s) => s.key))
+    if (!on.delete(key)) on.add(key)
     const next = new Set(hidden.value)
-    if (!next.delete(key)) next.add(key)
-    // Hiding the last one would leave an empty box, so that click brings everything back.
-    hidden.value = series.value.every((s) => next.has(s.key)) ? new Set() : next
+    for (const s of series.value) on.has(s.key) ? next.delete(s.key) : next.add(s.key)
+    hidden.value = next
   }
 
   return { labels, series, visible, toggle }

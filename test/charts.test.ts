@@ -112,6 +112,28 @@ describe('keyboard and pointer', () => {
     expect(c.all('.cw-tip')).toHaveLength(0)
   })
 
+  it('takes only its own keys: the arrows do not scroll the page, shortcuts still reach the browser', () => {
+    const c = show(LineChart, { labels, datasets: two })
+    const kept = (init: KeyboardEventInit) => {
+      const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })
+      c.all('.cw-plot')[0]!.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    expect([kept({ key: 'ArrowDown' }), kept({ key: 'Home' })]).toEqual([true, true])
+    expect([kept({ key: 'ArrowLeft', altKey: true }), kept({ key: 'Tab' }), kept({ key: 'Escape' })]).toEqual([false, false, false])
+  })
+
+  it('falls silent when the mouse takes over, and forgets the value when the focus leaves', async () => {
+    const c = show(LineChart, { labels, datasets: two })
+    await c.press('Home')
+    expect(c.spoken()).not.toBe('')
+    await c.point(330, 50)
+    expect([c.spoken(), c.texts('.cw-tip-title')]).toEqual(['', ['Feb']])
+    c.all('.cw-plot')[0]!.dispatchEvent(new FocusEvent('blur'))
+    await nextTick()
+    expect(c.all('.cw-tip')).toHaveLength(0)
+  })
+
   it('moves in two directions on a heatmap and does not run over the end of a row', async () => {
     const c = show(HeatmapChart, { data: [[1, 2], [3, null]], xLabels: ['a', 'b'], yLabels: ['Mon', 'Tue'] })
     await c.press('Home', 'ArrowRight', 'ArrowRight')
@@ -169,12 +191,26 @@ describe('series', () => {
     expect(c.all('.cw-legend button').map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true'])
   })
 
+  it('are shown when the visible ones leave the data: a hidden one alone has no legend to bring it back', async () => {
+    const datasets = ref(two)
+    const c = show({ render: () => h(LineChart, { labels, datasets: datasets.value }) }, {})
+    await c.click('Costs')
+    datasets.value = [two[1]!]
+    await nextTick()
+    expect(c.all('.cw-line')).toHaveLength(1)
+    datasets.value = [two[1]!, { label: 'Profit', data: [1, 2, 3] }]
+    await nextTick()
+    expect(c.all('.cw-line')).toHaveLength(1)
+    await c.click('Costs')
+    expect(c.all('.cw-line')).toHaveLength(2)
+  })
+
   it('may share a name', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const c = show(BarChart, { labels: ['x'], datasets: [{ label: 'a', data: [1] }, { label: 'a', data: [2] }] })
-    expect(c.all('.cw-bar')).toHaveLength(2)
-    await c.click('a')
-    expect(c.all('.cw-bar')).toHaveLength(1)
+    const c = show(BarChart, { labels: ['x'], datasets: ['a', 'a', '1|a', 'a (2)'].map((label) => ({ label, data: [1] })) })
+    expect(c.all('.cw-bar')).toHaveLength(4)
+    await c.click('a (2)')
+    expect(c.all('.cw-bar')).toHaveLength(3)
     expect(warn).not.toHaveBeenCalled()
   })
 
@@ -200,6 +236,42 @@ describe('series', () => {
     expect(show(LineChart, { labels: [], datasets: [] }).texts('.cw-empty')).toEqual(['No data'])
     expect(show(BarChart, { labels, datasets: [{ label: 'a', data: [null] }] }).texts('.cw-empty')).toEqual(['No data'])
     expect(show(HeatmapChart, { data: [], xLabels: [], yLabels: [] }).texts('.cw-empty')).toEqual(['No data'])
+  })
+})
+
+it('gives every tick its own text, also for a narrow range of large numbers', () => {
+  const ticks = (data: number[], locale: string) =>
+    show(LineChart, { labels: ['a', 'b'], datasets: [{ label: 'x', data }] }, { locale }).texts('.cw-axis text:not(.cw-label)')
+  expect(ticks([0, 50_000], 'en-US')).toEqual(['0', '10K', '20K', '30K', '40K', '50K'])
+  expect(ticks([1_000_100, 1_000_500], 'en-US')).toEqual(['1,000,100', '1,000,200', '1,000,300', '1,000,400', '1,000,500'])
+  for (const locale of ['en-US', 'de-DE', 'ja-JP']) {
+    for (const from of [9_990, 20_000, 123_456, 999_990, 5e9]) {
+      for (const span of [3, 40, 700, 9_000, 200_000]) {
+        const all = ticks([from, from + span], locale)
+        expect(new Set(all).size).toBe(all.length)
+      }
+    }
+  }
+})
+
+describe('line axis', () => {
+  const ticks = (props: object) => show(LineChart, { labels, datasets: [{ label: 'a', data: [80, 100, 95] }], ...props }).texts('.cw-axis text:not(.cw-label)')
+
+  it('includes zero only when the area below the line is filled, and can do without grid lines', () => {
+    expect(ticks({})).not.toContain('0')
+    expect(ticks({ fill: true })).toContain('0')
+    const lines = (props: object) => show(LineChart, { labels, datasets: two, ...props }).all('.cw-axis line').length
+    expect([lines({}) > 0, lines({ showGrid: false })]).toEqual([true, 0])
+  })
+
+  it('cuts off what lies outside a fixed range, and puts no dot there', async () => {
+    const c = show(LineChart, { labels, datasets: [{ label: 'a', data: [80, 100, 95] }], yMax: 90 })
+    const clip = c.all('.cw-line')[0]!.parentElement!.getAttribute('clip-path')!
+    expect(c.root.querySelector(clip.slice(4, -1))!.tagName).toBe('clipPath')
+    await c.press('Home')
+    expect(c.all('.cw-dot')).toHaveLength(1)
+    await c.press('ArrowRight')
+    expect(c.all('.cw-dot')).toHaveLength(0)
   })
 })
 
@@ -353,6 +425,13 @@ describe('heatmap', () => {
     expect(low![1]).toBeLessThan(0.1)
   })
 
+  it('paints values below a fixed minimum as low, also when all of them are', () => {
+    for (const [, opacity] of strength({ data: [[1, 5]], min: 10 })) expect(opacity).toBeLessThan(0.1)
+    for (const [, opacity] of strength({ data: [[50, 90]], max: 10 })) expect(opacity).toBe(1)
+    const ramp = (props: object) => show(HeatmapChart, { data: [[50, 90]], xLabels: [], yLabels: [], ...props }).texts('.cw-ramp')
+    expect([ramp({ min: 99 }), ramp({ max: 10 })]).toEqual([['99 99'], ['10 10']])
+  })
+
   it('accepts rows of different length', async () => {
     const c = show(HeatmapChart, { data: [[1], [1, 2, 3]], xLabels: ['a'], yLabels: ['x'] })
     await c.click('Show as table')
@@ -369,6 +448,7 @@ describe('figures', () => {
     expect(kpi({ value: 12.5, format: 'percent' }).texts('.cw-kpi-value')).toEqual(['12.5%'])
     expect(kpi({ value: null }).texts('.cw-kpi-value')).toEqual(['–'])
     expect(kpi({ value: NaN }).texts('.cw-kpi-value')).toEqual(['–'])
+    expect(kpi({ value: -0.001 }).texts('.cw-kpi-value')).toEqual(['0'])
   })
 
   it('does not crash on a currency that does not exist', () => {
@@ -404,8 +484,25 @@ describe('figures', () => {
     const s = show(SparklineChart, { data: [3, null, 1, 7], label: 'Orders' })
     expect(s.all('svg')[0]!.getAttribute('aria-label')).toBe('Orders: From 3 to 7, lowest 1, highest 7')
     expect(show(SparklineChart, { data: [3] }).all('svg')[0]!.getAttribute('aria-hidden')).toBe('true')
+    const flat = show(SparklineChart, { data: [5, 5], height: 32 }).all('circle')[0]!
+    expect(flat.getAttribute('cy')).toBe('16')
     expect(show(SparklineChart, { data: [] }).root.innerHTML).not.toMatch(/NaN|undefined/)
   })
+})
+
+it('shows no old figure while loading', () => {
+  const c = show(KpiCard, { title: 'T', value: 5, change: 1, loading: true })
+  expect(c.texts('.cw-kpi')).toEqual(['TLoading'])
+  expect(c.all('.cw-kpi')[0]!.getAttribute('aria-busy')).toBe('true')
+})
+
+it('leaves nothing behind when a chart is removed', () => {
+  let watching = 0
+  vi.stubGlobal('ResizeObserver', class { observe() { watching++ } disconnect() { watching-- } })
+  for (let i = 0; i < 3; i++) show(BarChart, { labels, datasets: two })
+  expect(watching).toBe(1)
+  close()
+  expect(watching).toBe(0)
 })
 
 it('follows a language switch', async () => {

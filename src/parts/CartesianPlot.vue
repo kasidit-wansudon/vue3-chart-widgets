@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Axes, grid, legend, tooltip and table of LineChart and BarChart. The marks come through the slot. */
 import { computed, ref, useId } from 'vue'
-import { decimalsOf, type Scale } from '../math/scale'
+import type { Scale } from '../math/scale'
 import { useOptions } from '../options'
 import { useBox } from '../useBox'
 import type { Series, SeriesProps } from '../useSeries'
@@ -49,7 +49,7 @@ const empty = computed(() => !props.series.some((s) => s.values.some((v) => v !=
 const ticks = computed(() => {
   const { ticks, step, min, max } = props.scale
   const largest = Math.max(Math.abs(min), Math.abs(max))
-  const text = props.source.axisFormat ?? ((v: number) => axis(v, decimalsOf(step), largest))
+  const text = props.source.axisFormat ?? ((v: number) => axis(v, step, largest))
   return ticks.map((value) => ({ part: props.scale.at(value), text: text(value) }))
 })
 

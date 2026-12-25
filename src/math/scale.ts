@@ -53,14 +53,15 @@ export function linearScale(values: Iterable<Value>, options: ScaleOptions = {})
   }
   let fixedMin = finite(options.min)
   let fixedMax = finite(options.max)
-  if (fixedMin !== null && fixedMax !== null && fixedMin >= fixedMax) fixedMin = fixedMax = null
+  // Upside down, or so narrow that floating point has no numbers left in between.
+  if (fixedMin !== null && fixedMax !== null && fixedMax - fixedMin <= Math.abs(fixedMax) * 1e-12) fixedMin = fixedMax = null
   lo = fixedMin ?? (fixedMax !== null ? Math.min(lo, fixedMax) : lo)
   hi = fixedMax ?? Math.max(hi, lo)
 
   if (hi - lo <= Math.abs(hi) * 1e-12) {
     // One value only: give it room on both sides, or the line lies on the edge of the plot.
     const room = Math.abs(hi) * 0.5 || 1
-    if (fixedMin === null && !(options.zero && lo === 0)) lo -= room
+    if (fixedMin === null && !(options.zero && lo === 0 && fixedMax === null)) lo -= room
     if (fixedMax === null) hi += room
   }
 

@@ -20,7 +20,7 @@ export interface Slice {
   /** Positions in the original data; more than one for the slice that collects the small ones. */
   members: number[]
   value: number
-  /** Whole steps of `precision`; all slices together give exactly 100. */
+  /** All slices together give exactly 100, and each one is the sum of its members in `percents`. */
   percent: number
   /** Parts of a full turn, 0 to 1. */
   start: number
@@ -30,6 +30,8 @@ export interface Slice {
 export interface Shares {
   total: number
   slices: Slice[]
+  /** One for every value in the data, so that the table shows the same as the legend. */
+  percents: number[]
   /** Values that a part of a whole cannot have. The chart says so instead of hiding them. */
   rejected: number[]
 }
@@ -63,14 +65,15 @@ export function shares(values: readonly Value[], maxSlices: number): Shares {
     kept.push({ members: rest.flatMap((s) => s.members), value: rest.reduce((sum, s) => sum + s.value, 0) })
   }
   const total = kept.reduce((sum, s) => sum + s.value, 0)
-  const percent = percentages(kept.map((s) => s.value))
+  const percents = percentages(values.map((v) => Math.max(0, finite(v) ?? 0)))
   let turn = 0
   const slices = kept.map((s, i) => {
     const start = turn
     turn = i === kept.length - 1 ? 1 : turn + s.value / total
-    return { ...s, percent: percent[i]!, start, end: turn }
+    const percent = s.members.reduce((sum, m) => sum + percents[m]!, 0)
+    return { ...s, percent: Number(percent.toFixed(1)), start, end: turn }
   })
-  return { total, slices, rejected }
+  return { total, slices, percents, rejected }
 }
 
 /** Ring segment between two radii. `from` and `to` are parts of a turn, clockwise from the top. */
