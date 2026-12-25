@@ -1,13 +1,11 @@
-import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import { resolve } from 'path'
+import { defineConfig } from 'vitest/config'
 
-// Vite configuration for vue3-chart-widgets
 export default defineConfig({
   plugins: [vue()],
-  resolve: {
-    alias: {
-      '@': resolve(__dirname, 'src'),
-    },
+  build: {
+    lib: { entry: 'src/index.ts', formats: ['es'], fileName: 'index', cssFileName: 'style' },
+    rolldownOptions: { external: ['vue'] },
   },
+  test: { environment: 'jsdom', include: ['test/**/*.test.ts'] },
 })

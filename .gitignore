@@ -1,5 +1,7 @@
 node_modules/
 dist/
+*.tgz
+*.log
 .env
 .env.local
-*.log
+!package-lock.json
